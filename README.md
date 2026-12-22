@@ -1,7 +1,9 @@
 # RetailPro · Rentabilidad y política de descuentos
 
 **Proyecto integrador final · Carrera de Data Analytics · Coderhouse**
+
 Marco Crespi · [LinkedIn](https://www.linkedin.com/in/marco-crespi-)
+
 
 RetailPro vende cada año más, pero la ganancia no acompaña. Analicé 9.994 líneas de venta
 (2014–2017) para encontrar dónde se pierde el margen y qué política de descuentos debería
