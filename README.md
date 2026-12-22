@@ -1,236 +1,140 @@
-# RetailPro — Proyecto Integrador
+# RetailPro · Rentabilidad y política de descuentos
 
-**Marco Crespi** · Carrera Data Analytics · Coderhouse
+**Proyecto integrador final · Carrera de Data Analytics · Coderhouse**
+Marco Crespi · [LinkedIn](https://www.linkedin.com/in/marco-crespi-)
 
-Base de datos relacional para el análisis comercial de RetailPro, una empresa distribuidora
-de tecnología. Este repositorio corresponde al **Checkpoint del Módulo 3: Script SQL de
-Ingeniería de Datos**.
+RetailPro vende cada año más, pero la ganancia no acompaña. Analicé 9.994 líneas de venta
+(2014–2017) para encontrar dónde se pierde el margen y qué política de descuentos debería
+adoptar la empresa.
 
----
+**Stack:** SQL Server (T-SQL) · Power Query (M) · Power BI · DAX
 
-## Problema de negocio
-
-RetailPro acumula años de datos de ventas en planillas de Excel desorganizadas. A pesar de
-mantener un volumen estable de transacciones, la gerencia detectó que ciertos territorios y
-canales muestran **márgenes decrecientes** sin una explicación clara.
-
-> ¿Por qué ciertos territorios y canales de venta muestran márgenes decrecientes a pesar de
-> mantener volumen de transacciones, y qué combinación de categoría de producto y segmento
-> de cliente lo explica?
-
-Este script construye la base de datos normalizada que permite responder esa pregunta.
+![Dashboard RetailPro](dashboard.png)
 
 ---
 
-## Contenido del repositorio
+## Hallazgos
 
-| Archivo | Módulo | Descripción |
-|---|---|---|
-| `modulo2/modulo2_unidad1_diseno.sql` | M2 · Unidad 1 | Práctica de diseño de esquemas: `CREATE TABLE` de `clientes` y `productos` con justificación de cada tipo de dato |
-| `modulo3/ventas_tech_db.sql` | M3 · Checkpoint | Script completo del proyecto: DROP + DDL + DML + consultas de validación |
-| `README.md` | — | Este archivo |
-
-> El entregable principal del proyecto integrador es
-> **`modulo3/ventas_tech_db.sql`**. El archivo de `modulo2/` corresponde a un
-> ejercicio de práctica independiente, con su propio enunciado y sus propias tablas.
-
-El script del Módulo 3 está dividido en cuatro secciones comentadas:
-
-1. **DROP** — elimina las tablas si existen, en orden inverso a las dependencias
-2. **DDL** — crea las cinco tablas con sus PK, FK y restricciones `NOT NULL`
-3. **DML** — carga los datos iniciales
-4. **SELECT** — consultas de validación de la carga
-
-Gracias a la sección 1, el script es **repetible**: puede ejecutarse varias veces seguidas
-sin errores de "objeto ya existente".
-
----
-
-## Modelo de datos
-
-Cinco tablas en Tercera Forma Normal (3NF). `ventas` es la tabla de hechos: contiene las
-métricas numéricas y las claves foráneas que la conectan con cada dimensión.
-
-```
-   categorias
-  (id_categoria)
-        │
-        ▼
-   productos          clientes          territorios
-  (id_producto)     (id_cliente)      (id_territorio)
-        │                 │                  │
-        └─────────────────┼──────────────────┘
-                          │
-                       ventas
-                     (id_venta)
-```
-
-### categorias
-
-| Columna | Tipo | Rol |
-|---|---|---|
-| `id_categoria` | INT | PK |
-| `nombre_categoria` | VARCHAR(50) | NOT NULL |
-| `descripcion` | VARCHAR(200) | |
-
-### clientes
-
-| Columna | Tipo | Rol |
-|---|---|---|
-| `id_cliente` | INT | PK |
-| `nombre` | VARCHAR(100) | |
-| `email` | VARCHAR(150) | |
-| `ciudad` | VARCHAR(100) | |
-| `segmento` | VARCHAR(50) | Corporativo · Mayorista · Retail |
-| `fecha_registro` | DATE | |
-
-### productos
-
-| Columna | Tipo | Rol |
-|---|---|---|
-| `id_producto` | INT | PK |
-| `nombre_producto` | VARCHAR(150) | NOT NULL |
-| `id_categoria` | INT | FK → `categorias` |
-| `precio` | DECIMAL(10,2) | Precio de venta |
-| `costo` | DECIMAL(10,2) | Costo de adquisición |
-
-### territorios
-
-| Columna | Tipo | Rol |
-|---|---|---|
-| `id_territorio` | INT | PK |
-| `region` | VARCHAR(100) | Sur · Este · Norte · Litoral · Centro |
-| `pais` | VARCHAR(100) | |
-| `zona` | VARCHAR(100) | |
-
-### ventas
-
-| Columna | Tipo | Rol |
-|---|---|---|
-| `id_venta` | INT | PK |
-| `fecha_venta` | DATE | |
-| `id_cliente` | INT | FK → `clientes` |
-| `id_producto` | INT | FK → `productos` |
-| `id_territorio` | INT | FK → `territorios` |
-| `cantidad` | INT | |
-| `total_venta` | DECIMAL(10,2) | = `cantidad` × `precio` |
-| `canal` | VARCHAR(50) | Tienda Fisica · E-commerce · Distribuidores · Corporativo · Mayoristas |
-
----
-
-## Decisiones de diseño
-
-**Cinco tablas en lugar de cuatro.** El enunciado del checkpoint pide como mínimo
-`categorias`, `productos`, `clientes` y `ventas`. Este modelo incluye además `territorios`,
-porque el Módulo 1 definió *Rentabilidad por territorio* como uno de los KPIs del proyecto y
-el boceto del dashboard incluye un mapa de calor geográfico. Guardar la región como texto
-dentro de `ventas` habría reintroducido el mismo problema de normalización que se corrige en
-`categorias`, de modo que se resolvió como dimensión propia con su clave foránea.
-
-**La categoría es una tabla, no un texto.** Guardar el nombre de la categoría dentro de
-`productos` genera una dependencia transitiva: un atributo que no es clave determinaría a
-otro atributo que tampoco es clave, lo que rompe la 3NF. Además obligaría a un `UPDATE`
-masivo cada vez que una categoría cambie de nombre, con el riesgo de dejar filas
-desincronizadas. Separarla en `categorias` y referenciarla por `id_categoria` elimina el
-problema.
-
-**`DECIMAL(10,2)` para valores monetarios, no `FLOAT`.** `FLOAT` almacena aproximaciones
-binarias: al sumar miles de transacciones acumula error. Para dinero se requiere precisión
-exacta.
-
-**`DATE` en lugar de `DATETIME`.** No se registra la hora de las operaciones, y usar el tipo
-más chico posible reduce el tamaño de la tabla y acelera las consultas.
-
-**IDs como `INT`.** Son identificadores para conteo y relación, no valores sobre los que se
-opere aritméticamente.
-
-**`VARCHAR` en lugar de `CHAR`.** Los nombres y direcciones tienen largo variable; `CHAR`
-reservaría el espacio completo en cada fila.
-
-**Restricciones nombradas.** Cada PK y FK lleva un nombre explícito (`PK_clientes`,
-`FK_ventas_productos`) para que los errores de integridad identifiquen la restricción exacta
-que falló.
-
-**`NOT NULL` en los campos críticos.** Los tres IDs foráneos y `total_venta` son obligatorios:
-sin ellos la transacción quedaría huérfana o rompería los cálculos de facturación.
-
-**Sin tildes ni caracteres especiales.** Evita problemas de codificación entre distintas
-configuraciones regionales de SQL Server.
-
----
-
-## Datos cargados
-
-| Tabla | Filas |
+| Hallazgo | Dato |
 |---|---|
-| `categorias` | 5 |
-| `clientes` | 30 |
-| `territorios` | 8 |
-| `productos` | 25 |
-| `ventas` | 1.000 |
+| Por encima del 20 % de descuento, el margen se vuelve negativo | 20 % → +11,8 % · 30 % → −10,1 % |
+| Casi una de cada cinco líneas de venta cierra en pérdida | 1.871 líneas (18,7 %) |
+| Los descuentos mayores al 20 % destruyen casi la mitad de la ganancia | −$135.376, el 47 % de la ganancia total |
+| La pérdida se concentra en 3 de 17 subcategorías | Tables, Bookcases y Supplies |
+| Furniture vende como Technology, pero deja ocho veces menos ganancia | Margen 2,5 % vs. 17,4 % |
+| Vender más no resolvió el problema | Ventas +51 % entre 2014 y 2017, margen estable entre 10 % y 13 % |
 
-Período cubierto: **enero 2024 – noviembre 2025**.
+## Recomendaciones
 
-Los datos son sintéticos pero internamente coherentes: `total_venta` corresponde exactamente
-al producto de `cantidad` por el `precio` del artículo en todas las filas, y las fechas de
-venta son posteriores a la fecha de registro de cada cliente.
+- **Tope de descuento del 20 %**, con autorización gerencial para excederlo.
+- **Revisar los precios de Tables y Bookcases**, no los de toda Furniture: Chairs, Storage y
+  Furnishings son rentables.
+- **Evaluar la continuidad de Supplies**, cuya pérdida no se compensa con volumen.
+- **Seguir el margen como KPI comercial**, junto a la facturación.
 
----
-
-## Cómo ejecutar
-
-Requiere **Microsoft SQL Server 2019** o superior.
-
-```sql
-CREATE DATABASE RetailPro;
-GO
-USE RetailPro;
-GO
-```
-
-Luego ejecutar `modulo3/ventas_tech_db.sql` completo. El script respeta el orden de
-dependencias: las tablas de dimensión se crean y se cargan antes que `ventas`, ya que las
-claves foráneas exigen que los identificadores referenciados existan previamente. Las
-sentencias `DROP` del inicio siguen el orden inverso por la misma razón.
-
-Las inserciones de `ventas` están divididas en lotes de 200 filas porque SQL Server admite
-un máximo de 1.000 constructores de fila por sentencia `INSERT ... VALUES`.
-
-### Verificación
-
-El propio script incluye las consultas de validación en su sección 4.
-
-Para comprobar que las claves foráneas están activas, estas dos inserciones deben ser
-**rechazadas** por el motor:
-
-```sql
--- El cliente 9999 no existe
-INSERT INTO ventas (id_venta, fecha_venta, id_cliente, id_producto, id_territorio, cantidad, total_venta, canal)
-VALUES (9999, '2025-12-01', 9999, 1, 1, 1, 1250.00, 'E-commerce');
-
--- La categoria 99 no existe
-INSERT INTO productos (id_producto, nombre_producto, id_categoria, precio, costo)
-VALUES (999, 'Producto de prueba', 99, 10.00, 5.00);
-```
+**Impacto potencial:** eliminar la pérdida de los descuentos mayores al 20 % sumaría hasta
+$135.376 (+47 % sobre la ganancia del período). Es un techo teórico: parte de esos descuentos
+puede responder a decisiones estratégicas (captación de cuentas, liquidación de stock), así que
+una estimación prudente es capturar entre un tercio y la mitad en el primer año.
 
 ---
 
-## KPIs definidos en el Módulo 1
+## Cómo lo hice
 
-| KPI | Fórmula |
+### 1. Datos
+
+[Sample - Superstore](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final)
+(Kaggle): 9.994 filas, 21 columnas, 2014–2017. Cada fila es un producto dentro de un pedido,
+no un pedido completo: `nro_orden` se repite, y por eso la medida *Operaciones* cuenta líneas.
+
+### 2. Limpieza en Power Query
+
+Ocho pasos documentados sobre una consulta base (`datos_limpios`). Tres decisiones evitaron
+errores silenciosos:
+
+- **Codificación Windows-1252.** Leído como UTF-8, el archivo corrompía los nombres de producto
+  con caracteres especiales.
+- **Eliminé el paso automático "Tipo cambiado".** Convertía el código postal a número (perdía los
+  ceros iniciales) y truncaba los decimales de los importes.
+- **Configuración regional en-US para fechas y números.** Con la configuración argentina, `0.45`
+  se leía como `45` y `11/8/2016` como 11 de agosto. En las columnas numéricas lo resolví
+  escribiendo el parámetro a mano en el Editor avanzado.
+
+![Pasos de Power Query](power_query.png)
+
+### 3. Modelo estrella
+
+`ventas` (9.994 filas) como tabla de hechos; `clientes` (793) y `productos` (1.862) como
+dimensiones, con relaciones 1:N y filtro cruzado único. Las tres tablas son referencias de
+`datos_limpios`, que tiene la carga deshabilitada: cualquier corrección en la limpieza se propaga
+a las tres. Para los 32 productos con más de un nombre, conservé la primera aparición, un
+criterio determinista y reproducible.
+
+![Modelo estrella](modelo_estrella.png)
+
+### 4. Implementación en SQL Server
+
+Implementé el mismo modelo en SQL Server Express:
+
+- Carga del CSV a una tabla `staging_superstore` con todas las columnas como texto, para
+  convertir los tipos de forma explícita en lugar de dejarlos al asistente de importación.
+- DDL de las tres tablas con PK y FK, y una clave artificial `IDENTITY(1,1)` en `ventas`
+  (porque `nro_orden` se repite).
+- Deduplicación de dimensiones con `ROW_NUMBER() OVER (PARTITION BY id ORDER BY Row_ID)` y
+  conversión de fechas con `CONVERT(DATE, campo, 101)`.
+- **Validación cruzada:** conteos y totales idénticos a los de Power BI (793 clientes, 1.862
+  productos, 9.994 líneas, $2.297.200,86 de ventas y $286.397,02 de ganancia).
+
+La consulta de ventas de los últimos 30 días está en
+[`consulta_ultimos_30_dias.sql`](consulta_ultimos_30_dias.sql). Usa `DATEADD` sobre
+`MAX(fecha_compra)` en lugar de una fecha fija, así sigue siendo válida si entran datos nuevos.
+
+### 5. Medidas DAX
+
+```dax
+Ventas Totales = SUM(ventas[total_venta])
+Ganancia Total = SUM(ventas[ganancia])
+Margen % = DIVIDE([Ganancia Total], [Ventas Totales])
+Operaciones = COUNTROWS(ventas)
+Operaciones con Pérdida = CALCULATE([Operaciones], ventas[ganancia] < 0)
+Pérdida por Sobredescuento = CALCULATE([Ganancia Total], ventas[descuento] > 0.20)
+```
+
+`Margen %` es una medida y no una columna calculada: como columna, el visual sumaba los márgenes
+fila por fila (1.202,42) en lugar de calcular el margen del total. Antes de armar los visuales,
+validé cada medida contra un valor calculado por separado.
+
+### 6. Dashboard
+
+Una página pensada para un equipo comercial no técnico: cuatro KPIs, cuatro visuales con títulos
+que enuncian la conclusión y segmentadores por región, categoría y año.
+
+---
+
+## Limitaciones
+
+- El dataset no tiene costos desagregados: no se puede separar el efecto del descuento del de los
+  costos o el flete.
+- No distingue descuentos estratégicos (captación, liquidación) de descuentos sin control.
+- El análisis es descriptivo y correlacional: muestra que los descuentos altos pierden dinero,
+  pero no aísla el descuento como única causa.
+- Los datos llegan hasta 2017.
+
+---
+
+## Estructura del repositorio
+
+| Ruta | Contenido |
 |---|---|
-| Total Ventas | `SUM(total_venta)` |
-| Margen Bruto (%) | `SUM(total_venta - costo * cantidad) / SUM(total_venta) * 100` (requiere JOIN con `productos`) |
-| Ticket Promedio | `SUM(total_venta) / COUNT(id_venta)` |
-| Clientes Activos | `COUNT(DISTINCT id_cliente)` |
-| Ventas por Canal | `SUM(total_venta)` agrupado por `canal` |
-| Rentabilidad por Territorio | Margen bruto agrupado por `region` |
+| [`retailpro_descuentos.pbix`](retailpro_descuentos.pbix) | Modelo y dashboard en Power BI |
+| [`consulta_ultimos_30_dias.sql`](consulta_ultimos_30_dias.sql) | Consulta SQL de la entrega final |
+| [`RetailPro_Informe_Final.pdf`](RetailPro_Informe_Final.pdf) | Informe completo del proyecto |
+| `dashboard.png`, `modelo_estrella.png`, `power_query.png` | Capturas del dashboard, el modelo y Power Query |
+| `modulo2/`, `modulo3/` | Checkpoints previos de la cursada |
 
----
+### Checkpoints previos
 
-## Estado del proyecto
-
-- [x] **M1** — Brief analítico: problema, fuentes, preguntas, KPIs y boceto de dashboard
-- [x] **M2** — Modelo relacional en 3NF con diagrama ER
-- [x] **M3** — Script SQL: DDL y DML
-- [ ] **M4** — Consultas analíticas y dashboard en Power BI
+Antes de la entrega final, trabajé sobre un modelo distinto con datos sintéticos. En el módulo 2
+practiqué tipos de datos y DDL; en el módulo 3 diseñé y cargué un modelo de cinco tablas en 3NF,
+con PK, FK y restricciones nombradas. La documentación está en
+[`modulo3/README.md`](modulo3/README.md).
